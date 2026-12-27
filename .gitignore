@@ -1,0 +1,8 @@
+node_modules/
+.env
+artifacts/
+cache/
+storage/encrypted/
+uploads/
+ignition/deployments/
+blockchain/ignition/deployments/
