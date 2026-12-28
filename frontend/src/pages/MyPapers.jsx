@@ -5,10 +5,12 @@ import {
     RefreshCw,
     Clock,
     CheckCircle,
-    XCircle
+    XCircle,
+    Eye
 } from 'lucide-react';
 
 import { getMyPapers } from '../services/blockchain';
+import PaperViewer from './PaperViewer';
 
 import './MyPapers.css';
 
@@ -34,6 +36,7 @@ function MyPapers({ account }) {
     const [refresh, setRefresh] = useState(0);
 
     const [filter, setFilter] = useState('All');
+    const [viewedPaper, setViewedPaper] = useState(null);
 
     // Retrieve examiner's papers
 
@@ -364,12 +367,28 @@ function MyPapers({ account }) {
 
                             )}
 
+                            <button
+                                type="button"
+                                className="paper-view-button my-paper-view-button"
+                                onClick={() => setViewedPaper(paper)}
+                            >
+                                <Eye size={16} />
+                                View & Print
+                            </button>
+
                         </article>
 
                     ))}
 
                 </div>
 
+            )}
+
+            {viewedPaper && (
+                <PaperViewer
+                    paper={viewedPaper}
+                    onClose={() => setViewedPaper(null)}
+                />
             )}
 
         </section>

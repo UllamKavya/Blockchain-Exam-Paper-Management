@@ -161,6 +161,7 @@ papers.push({
     id: id.toString(),
     version: paper.version.toString(),
     examiner: paper.examiner,
+    storageReference: paper.ipfsCID,
     approvals: Number(approvals),
     rejections: Number(rejections),
     hasVoted,
@@ -296,6 +297,7 @@ export async function getMyPapers(account) {
             examiner: paper.examiner,
 
             submittedAt: Number(paper.submittedAt),
+            storageReference: paper.ipfsCID,
 
             releaseTime: Number(releaseTime),
 

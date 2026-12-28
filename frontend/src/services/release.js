@@ -15,16 +15,12 @@ const ABI = [
     'function releasePaper(uint256, uint256)'
 ];
 
-// Connect to smart contract
-
 async function getReleaseContract() {
-
     if (!window.ethereum) {
         throw new Error('MetaMask is not installed');
     }
 
     const provider = new BrowserProvider(window.ethereum);
-
     const network = await provider.getNetwork();
 
     if (network.chainId !== 31337n) {
@@ -41,19 +37,13 @@ async function getReleaseContract() {
         throw new Error('Smart contract is not deployed');
     }
 
-    const contract = new Contract(
-        CONTRACT_ADDRESS,
-        ABI,
+    return {
+        contract: new Contract(CONTRACT_ADDRESS, ABI, provider),
         provider
-    );
-
-    return { contract, provider };
+    };
 }
 
-// Retrieve release details from blockchain
-
 export async function getReleaseInfo(paperId) {
-
     const { contract, provider } =
         await getReleaseContract();
 
@@ -63,12 +53,10 @@ export async function getReleaseInfo(paperId) {
         released,
         block
     ] = await Promise.all([
-
         contract.releaseTime(paperId),
         contract.isReleaseReady(paperId),
         contract.released(paperId),
         provider.getBlock('latest')
-
     ]);
 
     if (!block) {
@@ -83,19 +71,15 @@ export async function getReleaseInfo(paperId) {
     };
 }
 
-// Release a scheduled paper
-
 export async function releaseScheduledPaper(
     paperId,
     version,
     account
 ) {
-
     const { contract, provider } =
         await getReleaseContract();
 
     const signer = await provider.getSigner();
-
     const signerAddress = await signer.getAddress();
 
     if (
@@ -107,10 +91,7 @@ export async function releaseScheduledPaper(
         );
     }
 
-    const authorized =
-        await contract.releaseOfficers(signerAddress);
-
-    if (!authorized) {
+    if (!await contract.releaseOfficers(signerAddress)) {
         throw new Error(
             'Only authorized release officers can release papers'
         );
@@ -126,9 +107,7 @@ export async function releaseScheduledPaper(
         );
     }
 
-    const writableContract =
-        contract.connect(signer);
-
+    const writableContract = contract.connect(signer);
     const transaction =
         await writableContract.releasePaper(
             paperId,

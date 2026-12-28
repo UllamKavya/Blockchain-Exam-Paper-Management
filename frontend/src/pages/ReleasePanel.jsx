@@ -4,7 +4,8 @@ import {
     LockKeyhole,
     LockOpen,
     CalendarClock,
-    RefreshCw
+    RefreshCw,
+    Eye
 } from 'lucide-react';
 
 import {
@@ -13,6 +14,7 @@ import {
 } from '../services/release';
 
 import './AdminPanel.css';
+import PaperViewer from './PaperViewer';
 
 function ReleaseCard({
     paper,
@@ -29,6 +31,7 @@ function ReleaseCard({
     const [error, setError] = useState('');
 
     const [refresh, setRefresh] = useState(0);
+    const [viewed, setViewed] = useState(false);
 
     // Read release information from blockchain
 
@@ -248,6 +251,15 @@ function ReleaseCard({
             <div className="vote-actions">
 
                 <button
+                    type="button"
+                    onClick={() => setViewed(true)}
+                    disabled={loading || busy}
+                >
+                    <Eye size={16} />
+                    {' '}View & Print
+                </button>
+
+                <button
 
                     type="button"
 
@@ -285,6 +297,13 @@ function ReleaseCard({
                 </button>
 
             </div>
+
+            {viewed && (
+                <PaperViewer
+                    paper={paper}
+                    onClose={() => setViewed(false)}
+                />
+            )}
 
         </div>
 

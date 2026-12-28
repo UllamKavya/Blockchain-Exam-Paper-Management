@@ -14,7 +14,8 @@ import {
     History,
     CalendarClock,
     Users,
-    LogOut
+    LogOut,
+    Eye
 } from 'lucide-react';
 
 import { getDashboardPapers } from '../services/blockchain';
@@ -25,6 +26,7 @@ import AdminPanel from './AdminPanel';
 import ReleasePanel from './ReleasePanel';
 import AuditTrail from './AuditTrail';
 import MyPapers from './MyPapers';
+import PaperViewer from './PaperViewer';
 
 import './Dashboard.css';
 
@@ -35,6 +37,7 @@ function Dashboard({ account, roles, onExit }) {
     const [error, setError] = useState('');
     const [refresh, setRefresh] = useState(0);
     const [activePage, setActivePage] = useState('dashboard');
+    const [viewedPaper, setViewedPaper] = useState(null);
 
     const role = roles[0];
 
@@ -302,6 +305,7 @@ function Dashboard({ account, roles, onExit }) {
                                     <th>Approvals</th>
                                     <th>Rejections</th>
                                     <th>Status</th>
+                                    <th>Exam Paper</th>
 
                                     {showVoting && isCommittee && (
                                         <th>Committee Actions</th>
@@ -336,6 +340,16 @@ function Dashboard({ account, roles, onExit }) {
                                                 {paper.status}
                                             </span>
 
+                                        </td>
+                                        <td>
+                                            <button
+                                                type="button"
+                                                className="paper-view-button"
+                                                onClick={() => setViewedPaper(paper)}
+                                            >
+                                                <Eye size={16} />
+                                                View & Print
+                                            </button>
                                         </td>
 
                                         {showVoting && isCommittee && (
@@ -633,6 +647,13 @@ function Dashboard({ account, roles, onExit }) {
                 </header>
 
                 {renderPage()}
+
+                {viewedPaper && (
+                    <PaperViewer
+                        paper={viewedPaper}
+                        onClose={() => setViewedPaper(null)}
+                    />
+                )}
 
             </main>
 
