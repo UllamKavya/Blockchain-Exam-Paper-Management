@@ -2,25 +2,15 @@ const mongoose = require("mongoose");
 
 const connectDB = async () => {
     if (!process.env.MONGO_URI) {
-        console.warn(
-            "MONGO_URI is not configured. Database-backed API features are unavailable."
-        );
-        return false;
+        throw new Error("MONGO_URI is required to start the backend");
     }
 
     try {
-        console.log(
-            "MongoDB URL:",
-            process.env.MONGO_URI ? "Found" : "Missing"
-        );
-
         await mongoose.connect(process.env.MONGO_URI);
-
         console.log("MongoDB Connected Successfully");
-
     } catch (error) {
         console.error("MongoDB Connection Failed:", error.message);
-        process.exit(1);
+        throw error;
     }
 };
 
