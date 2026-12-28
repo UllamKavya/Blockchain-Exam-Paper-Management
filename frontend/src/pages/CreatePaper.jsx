@@ -1,11 +1,87 @@
 import { useState } from 'react';
+import { BrowserProvider, Contract, isAddress } from 'ethers';
 import { Eye, FileText, ShieldCheck } from 'lucide-react';
+import { uploadPaper } from '../services/paper';
 import './CreatePaper.css';
 
-function CreatePaper() {
+const CONTRACT_ADDRESS = import.meta.env.VITE_EXAM_PAPER_ADDRESS;
+const ABI = ['function submitPaper(bytes32, string)', 'function examiners(address) view returns (bool)'];
+
+function CreatePaper({ account }) {
 
     const [preview, setPreview] = useState(null);
     const [error, setError] = useState('');
+    const [success, setSuccess] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    async function sha256(buffer) {
+        const digest = await crypto.subtle.digest('SHA-256', buffer);
+        return Array.from(new Uint8Array(digest))
+            .map(byte => byte.toString(16).padStart(2, '0'))
+            .join('');
+    }
+
+    async function submitPaper(event) {
+        event.preventDefault();
+
+        const formElement = event.currentTarget.closest('form');
+        const form = new FormData(formElement);
+        const paper = form.get('paper');
+
+        if (!(paper instanceof File) || paper.size === 0) {
+            setError('Select a PDF question paper to submit.');
+            return;
+        }
+
+        setBusy(true);
+        setError('');
+        setSuccess('');
+
+        try {
+            if (!window.ethereum) {
+                throw new Error('MetaMask is not installed');
+            }
+            if (!isAddress(CONTRACT_ADDRESS || '')) {
+                throw new Error('Invalid contract address');
+            }
+
+            const uploaded = await uploadPaper(paper);
+            const fileBytes = await paper.arrayBuffer();
+            const browserHash = await sha256(fileBytes);
+
+            if (browserHash !== uploaded.hash) {
+                throw new Error('Uploaded file hash does not match the encrypted record');
+            }
+
+            const provider = new BrowserProvider(window.ethereum);
+            const signer = await provider.getSigner();
+            const signerAddress = await signer.getAddress();
+
+            if (signerAddress.toLowerCase() !== account.toLowerCase()) {
+                throw new Error('Wallet changed. Please reconnect.');
+            }
+
+            const contract = new Contract(CONTRACT_ADDRESS, ABI, signer);
+            if (!await contract.examiners(signerAddress)) {
+                throw new Error('Only authorized examiners can submit papers');
+            }
+
+            const paperHash = '0x' + browserHash;
+            const storageReference = `local-backend:${uploaded.paperId}`;
+            const transaction = await contract.submitPaper(paperHash, storageReference);
+            const receipt = await transaction.wait();
+
+            if (!receipt || receipt.status !== 1) {
+                throw new Error('Transaction failed');
+            }
+
+            setSuccess(`Paper submitted successfully. Transaction: ${receipt.hash}`);
+        } catch (err) {
+            setError(err.reason || err.shortMessage || err.message);
+        } finally {
+            setBusy(false);
+        }
+    }
 
     function previewPaper(event) {
 
@@ -192,9 +268,30 @@ function CreatePaper() {
 
                 </div>
 
+                <div className="question-editor">
+                    <h2>PDF Upload</h2>
+                    <p>
+                        Upload the final PDF. The local backend
+                        will encrypt and store it before the
+                        blockchain submission transaction.
+                    </p>
+                    <input
+                        type="file"
+                        name="paper"
+                        accept="application/pdf"
+                        required
+                    />
+                </div>
+
                 {error && (
                     <p className="editor-error" role="alert">
                         {error}
+                    </p>
+                )}
+
+                {success && (
+                    <p className="editor-success" role="status">
+                        {success}
                     </p>
                 )}
 
@@ -206,6 +303,16 @@ function CreatePaper() {
                     >
                         <Eye size={18} />
                         Preview Paper
+                    </button>
+
+                    <button
+                        type="button"
+                        className="preview-button"
+                        onClick={submitPaper}
+                        disabled={busy}
+                    >
+                        <ShieldCheck size={18} />
+                        {busy ? 'Submitting...' : 'Encrypt & Submit On-chain'}
                     </button>
 
                 </div>

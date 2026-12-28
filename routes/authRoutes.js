@@ -107,9 +107,6 @@ router.post("/login", async (req, res) => {
     }
 });
 
-module.exports = router;
-
-// 3. Get User Profile
 router.get("/profile", authMiddleware, async (req, res) => {
     try {
         const user = await User.findById(req.user.id).select("-password");
@@ -131,3 +128,5 @@ router.get("/profile", authMiddleware, async (req, res) => {
         });
     }
 });
+
+module.exports = router;

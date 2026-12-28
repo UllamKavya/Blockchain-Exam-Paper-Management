@@ -1,6 +1,13 @@
 const mongoose = require("mongoose");
 
 const connectDB = async () => {
+    if (!process.env.MONGO_URI) {
+        console.warn(
+            "MONGO_URI is not configured. Database-backed API features are unavailable."
+        );
+        return false;
+    }
+
     try {
         console.log(
             "MongoDB URL:",

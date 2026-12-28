@@ -449,10 +449,9 @@ function App() {
                 </section>
 
                 <div className="prototype-note">
-
-                    College project prototype — encrypted
-                    submission and secure paper retrieval
-                    are awaiting backend integration.
+                    Local integration active — MetaMask,
+                    Hardhat 31337, encrypted backend storage
+                    and blockchain role management are connected.
 
                 </div>
 

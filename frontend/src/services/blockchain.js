@@ -22,6 +22,8 @@ const ABI = [
     'function released(uint256) view returns (bool)',
     'function releaseTime(uint256) view returns (uint256)',
     'function hasVoted(uint256, address) view returns (bool)',
+    'function submitPaper(bytes32, string)',
+    'function examiners(address) view returns (bool)',
     'function approvePaper(uint256, uint256)',
     'function rejectPaper(uint256, uint256)'
 

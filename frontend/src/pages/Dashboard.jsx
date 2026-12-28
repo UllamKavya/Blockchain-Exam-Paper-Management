@@ -375,7 +375,7 @@ function Dashboard({ account, roles, onExit }) {
     function renderPage() {
 
         if (activePage === 'create-paper' && isExaminer) {
-            return <CreatePaper />;
+            return <CreatePaper account={account} />;
         }
 
         if (activePage === 'my-papers' && isExaminer) {

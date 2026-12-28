@@ -1,22 +1,34 @@
 
 const { ethers } = require("ethers");
 
-const contractJSON = require("../blockchain/artifacts/contracts/ExamPaper.sol/ExamPaper.json");
+let provider = null;
+let wallet = null;
+let contract = null;
 
-const provider = new ethers.JsonRpcProvider(
-    process.env.BLOCKCHAIN_RPC_URL
-);
+if (
+    process.env.BLOCKCHAIN_RPC_URL &&
+    process.env.BLOCKCHAIN_PRIVATE_KEY &&
+    process.env.CONTRACT_ADDRESS
+) {
+    const contractJSON = require(
+        "../blockchain/artifacts/contracts/ExamPaper.sol/ExamPaper.json"
+    );
 
-const wallet = new ethers.Wallet(
-    process.env.BLOCKCHAIN_PRIVATE_KEY.trim(),
-    provider
-);
+    provider = new ethers.JsonRpcProvider(
+        process.env.BLOCKCHAIN_RPC_URL
+    );
 
-const contract = new ethers.Contract(
-    process.env.CONTRACT_ADDRESS,
-    contractJSON.abi,
-    wallet
-);
+    wallet = new ethers.Wallet(
+        process.env.BLOCKCHAIN_PRIVATE_KEY.trim(),
+        provider
+    );
+
+    contract = new ethers.Contract(
+        process.env.CONTRACT_ADDRESS,
+        contractJSON.abi,
+        wallet
+    );
+}
 
 module.exports = {
     provider,

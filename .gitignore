@@ -1,5 +1,9 @@
 node_modules/
 .env
+frontend/.env
+frontend/dist/
+blockchain/cache/
+blockchain/artifacts/
 uploads/
 storage/encrypted/
 blockchain/ignition/deployments/chain-31337/

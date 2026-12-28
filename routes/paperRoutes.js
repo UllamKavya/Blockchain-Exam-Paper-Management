@@ -9,7 +9,7 @@ const {
     decryptPaper
 } = require("../services/encryption");
 
-const Paper = require("../models/Paper");
+const Paper = require("../models/paper");
 const { contract } = require("../services/blockchain");
 
 const {
@@ -126,23 +126,12 @@ router.post("/upload", upload.single("paper"), async (req, res) => {
 
         await newPaper.save();
 
-        const tx = await contract.registerPaper(encrypted.hash);
-        const receipt = await tx.wait();
-
-        console.log(
-            "Blockchain Transaction:",
-            receipt.hash
-        );
-
         return res.status(201).json({
-
-            message: "Paper encrypted, stored, saved in MongoDB and registered on blockchain successfully",
-
+            message: "Paper encrypted and stored successfully",
             paperId: newPaper._id,
             originalName: newPaper.originalName,
             encryption: newPaper.encryption,
             hash: newPaper.hash,
-            transactionHash: receipt.hash,
             encryptedSize: newPaper.encryptedSize,
             filePath: newPaper.filePath
 
@@ -178,7 +167,24 @@ router.get("/verify/:id", async (req, res) => {
 
         if (!paper) return;
 
-        const result = await contract.verifyPaper(paper.hash);
+        if (!contract) {
+            return res.status(503).json({
+                message: "Blockchain integration is not configured"
+            });
+        }
+
+        const paperId = Number(req.query.paperId);
+        if (!Number.isInteger(paperId) || paperId < 1) {
+            return res.status(400).json({
+                message: "paperId is required"
+            });
+        }
+
+        const result = await contract.verifyHash(
+            paperId,
+            1,
+            "0x" + paper.hash
+        );
 
         return res.status(200).json({
 
@@ -188,8 +194,8 @@ router.get("/verify/:id", async (req, res) => {
             originalName: paper.originalName,
             hash: paper.hash,
 
-            registeredOnBlockchain: result[0],
-            approved: result[1]
+            registeredOnBlockchain: true,
+            approved: result
 
         });
 
@@ -212,51 +218,10 @@ router.post(
     authMiddleware,
     adminMiddleware,
     async (req, res) => {
-
-        try {
-
-            const paper = await findPaper(req.params.id, res);
-
-            if (!paper) return;
-
-            const result = await contract.verifyPaper(paper.hash);
-
-            if (!result[0]) {
-                return res.status(400).json({
-                    message: "Paper is not registered on blockchain"
-                });
-            }
-
-            if (result[1]) {
-                return res.status(400).json({
-                    message: "Paper is already approved"
-                });
-            }
-
-            const tx = await contract.approvePaper(paper.hash);
-            const receipt = await tx.wait();
-
-            return res.status(200).json({
-
-                message: "Exam paper approved successfully",
-
-                paperId: paper._id,
-                hash: paper.hash,
-                approved: true,
-                transactionHash: receipt.hash
-
-            });
-
-        } catch (error) {
-
-            console.error("Approval Error:", error);
-
-            return res.status(500).json({
-                message: error.message
-            });
-
-        }
-
+        return res.status(501).json({
+            message:
+                "Committee approval must be submitted through MetaMask by an authorized committee member"
+        });
     }
 );
 
@@ -273,17 +238,23 @@ router.get(
 
             if (!paper) return;
 
-            const result = await contract.verifyPaper(paper.hash);
-
-            if (!result[0]) {
-                return res.status(403).json({
-                    message: "Paper is not registered on blockchain"
+            if (!contract) {
+                return res.status(503).json({
+                    message: "Blockchain integration is not configured"
                 });
             }
 
-            if (!result[1]) {
+            const paperId = Number(req.query.paperId);
+            if (!Number.isInteger(paperId) || paperId < 1) {
+                return res.status(400).json({
+                    message: "paperId is required"
+                });
+            }
+
+            const released = await contract.released(paperId);
+            if (!released) {
                 return res.status(403).json({
-                    message: "Paper is not approved by admin"
+                    message: "Paper is not released yet"
                 });
             }
 

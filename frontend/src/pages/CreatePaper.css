@@ -194,6 +194,10 @@
     color: #b91c1c;
 }
 
+.editor-success {
+    color: #166534;
+}
+
 @media (max-width: 650px) {
     .paper-fields {
         grid-template-columns: 1fr;
