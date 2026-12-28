@@ -3,18 +3,30 @@ const express = require("express");
 const router = express.Router();
 
 const upload = require("../middleware/upload");
-const { encryptPaper, decryptPaper } = require("../services/encryption");
+
+const {
+    encryptPaper,
+    decryptPaper
+} = require("../services/encryption");
+
 const Paper = require("../models/Paper");
 const { contract } = require("../services/blockchain");
+
+const {
+    authMiddleware,
+    adminMiddleware
+} = require("../middleware/authMiddleware");
 
 const fs = require("fs").promises;
 const path = require("path");
 const { randomUUID } = require("crypto");
 
+
 // Helper: Validate MongoDB ObjectId
 const isValidObjectId = (id) => {
     return /^[0-9a-fA-F]{24}$/.test(id);
 };
+
 
 // Helper: Find paper using MongoDB ID
 const findPaper = async (id, res) => {
@@ -49,7 +61,7 @@ router.get("/", (req, res) => {
 });
 
 
-// 2. Verify test API
+// 2. Verify Test API
 router.get("/verify-test", (req, res) => {
 
     res.status(200).json({
@@ -59,7 +71,7 @@ router.get("/verify-test", (req, res) => {
 });
 
 
-// 3. Upload, encrypt, store and register on blockchain
+// 3. Upload, Encrypt, Store and Register on Blockchain
 router.post("/upload", upload.single("paper"), async (req, res) => {
 
     let encryptedFilePath;
@@ -157,7 +169,7 @@ router.post("/upload", upload.single("paper"), async (req, res) => {
 });
 
 
-// 4. Verify exam paper on blockchain
+// 4. Verify Exam Paper on Blockchain
 router.get("/verify/:id", async (req, res) => {
 
     try {
@@ -194,131 +206,235 @@ router.get("/verify/:id", async (req, res) => {
 });
 
 
-// 5. Admin approval API
-router.post("/approve/:id", async (req, res) => {
+// 5. Admin Approval API (JWT + Admin Protection)
+router.post(
+    "/approve/:id",
+    authMiddleware,
+    adminMiddleware,
+    async (req, res) => {
 
-    try {
+        try {
 
-        const paper = await findPaper(req.params.id, res);
+            const paper = await findPaper(req.params.id, res);
 
-        if (!paper) return;
+            if (!paper) return;
 
-        const result = await contract.verifyPaper(paper.hash);
+            const result = await contract.verifyPaper(paper.hash);
 
-        if (!result[0]) {
-            return res.status(400).json({
-                message: "Paper is not registered on blockchain"
+            if (!result[0]) {
+                return res.status(400).json({
+                    message: "Paper is not registered on blockchain"
+                });
+            }
+
+            if (result[1]) {
+                return res.status(400).json({
+                    message: "Paper is already approved"
+                });
+            }
+
+            const tx = await contract.approvePaper(paper.hash);
+            const receipt = await tx.wait();
+
+            return res.status(200).json({
+
+                message: "Exam paper approved successfully",
+
+                paperId: paper._id,
+                hash: paper.hash,
+                approved: true,
+                transactionHash: receipt.hash
+
             });
-        }
 
-        if (result[1]) {
-            return res.status(400).json({
-                message: "Paper is already approved"
+        } catch (error) {
+
+            console.error("Approval Error:", error);
+
+            return res.status(500).json({
+                message: error.message
             });
+
         }
-
-        const tx = await contract.approvePaper(paper.hash);
-        const receipt = await tx.wait();
-
-        return res.status(200).json({
-
-            message: "Exam paper approved successfully",
-
-            paperId: paper._id,
-            hash: paper.hash,
-            approved: true,
-            transactionHash: receipt.hash
-
-        });
-
-    } catch (error) {
-
-        console.error("Approval Error:", error);
-
-        return res.status(500).json({
-            message: error.message
-        });
 
     }
+);
 
-});
 
+// 6. Secure Decrypt and Download Exam Paper
+router.get(
+    "/download/:id",
+    authMiddleware,
+    async (req, res) => {
 
-// 6. Decrypt and download exam paper
-router.get("/download/:id", async (req, res) => {
+        try {
 
-    try {
+            const paper = await findPaper(req.params.id, res);
 
-        const paper = await findPaper(req.params.id, res);
+            if (!paper) return;
 
-        if (!paper) return;
+            const result = await contract.verifyPaper(paper.hash);
 
-        const encryptedFilePath = path.join(
-            __dirname,
-            "..",
-            paper.filePath
-        );
+            if (!result[0]) {
+                return res.status(403).json({
+                    message: "Paper is not registered on blockchain"
+                });
+            }
 
-        // Read encrypted file
-        const encryptedData = await fs.readFile(
-            encryptedFilePath
-        );
+            if (!result[1]) {
+                return res.status(403).json({
+                    message: "Paper is not approved by admin"
+                });
+            }
 
-        // Decrypt PDF
-        const decryptedData = decryptPaper(
-            encryptedData,
-            paper.iv,
-            paper.authTag
-        );
-
-        // Check PDF header
-        const pdfHeader = decryptedData
-            .subarray(0, 5)
-            .toString();
-
-        console.log("PDF header:", pdfHeader);
-        console.log("PDF size:", decryptedData.length);
-
-        if (pdfHeader !== "%PDF-") {
-            throw new Error(
-                "Decrypted file is not a valid PDF"
+            const encryptedFilePath = path.join(
+                __dirname,
+                "..",
+                paper.filePath
             );
+
+            const encryptedData = await fs.readFile(
+                encryptedFilePath
+            );
+
+            const decryptedData = decryptPaper(
+                encryptedData,
+                paper.iv,
+                paper.authTag
+            );
+
+            const pdfHeader = decryptedData
+                .subarray(0, 5)
+                .toString();
+
+            console.log("PDF header:", pdfHeader);
+            console.log("PDF size:", decryptedData.length);
+
+            if (pdfHeader !== "%PDF-") {
+                throw new Error(
+                    "Decrypted file is not a valid PDF"
+                );
+            }
+
+            res.status(200);
+
+            res.setHeader(
+                "Content-Type",
+                "application/pdf"
+            );
+
+            res.setHeader(
+                "Content-Disposition",
+                'attachment; filename="exam-paper.pdf"'
+            );
+
+            res.setHeader(
+                "Content-Length",
+                decryptedData.length
+            );
+
+            return res.end(decryptedData);
+
+        } catch (error) {
+
+            console.error("Download Error:", error);
+
+            return res.status(500).json({
+
+                message: "Paper download failed",
+                error: error.message
+
+            });
+
         }
 
-        // Send PDF for download
-        res.status(200);
+    }
+);
 
-        res.setHeader(
-            "Content-Type",
-            "application/pdf"
-        );
 
-        res.setHeader(
-            "Content-Disposition",
-            'attachment; filename="exam-paper.pdf"'
-        );
+// 10. Get All Uploaded Exam Papers (Admin Protected)
+router.get(
+    "/all",
+    authMiddleware,
+    adminMiddleware,
+    async (req, res) => {
 
-        res.setHeader(
-            "Content-Length",
-            decryptedData.length
-        );
+        try {
 
-        return res.end(decryptedData);
+            const papers = await Paper.find()
+                .select("-iv -authTag -filePath")
+                .sort({ _id: -1 });
 
-    } catch (error) {
+            return res.status(200).json({
 
-        console.error("Download Error:", error);
+                message: "All exam papers fetched successfully",
+                totalPapers: papers.length,
+                papers: papers
 
-        return res.status(500).json({
+            });
 
-            message: "Paper download failed",
-            error: error.message
+        } catch (error) {
 
-        });
+            console.error("Fetch Papers Error:", error);
+
+            return res.status(500).json({
+
+                message: "Error fetching exam papers",
+                error: error.message
+
+            });
+
+        }
 
     }
+);
 
-});
+
+// 11. Get Single Exam Paper by ID (Admin Protected)
+router.get(
+    "/:id",
+    authMiddleware,
+    adminMiddleware,
+    async (req, res) => {
+
+        try {
+
+            const paper = await findPaper(req.params.id, res);
+
+            if (!paper) return;
+
+            return res.status(200).json({
+
+                message: "Exam paper fetched successfully",
+
+                paper: {
+                    _id: paper._id,
+                    originalName: paper.originalName,
+                    encryption: paper.encryption,
+                    hash: paper.hash,
+                    encryptedSize: paper.encryptedSize,
+                    approved: paper.approved,
+                    createdAt: paper.createdAt,
+                    uploadedAt: paper.uploadedAt
+                }
+
+            });
+
+        } catch (error) {
+
+            console.error("Fetch Single Paper Error:", error);
+
+            return res.status(500).json({
+
+                message: "Error fetching exam paper",
+                error: error.message
+
+            });
+
+        }
+
+    }
+);
 
 
 module.exports = router;

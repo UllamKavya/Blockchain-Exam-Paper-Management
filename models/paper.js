@@ -1,10 +1,15 @@
-
 const mongoose = require("mongoose");
 
 const paperSchema = new mongoose.Schema({
+
     originalName: {
         type: String,
         required: true
+    },
+
+    encryption: {
+        type: String,
+        default: "AES-256-GCM"
     },
 
     hash: {
@@ -24,24 +29,16 @@ const paperSchema = new mongoose.Schema({
     },
 
     encryptedSize: {
-        type: Number,
-        required: true
-    },
-
-    encryption: {
-        type: String,
-        default: "AES-256-GCM"
+        type: Number
     },
 
     filePath: {
         type: String,
         required: true
-    },
-
-    uploadedAt: {
-        type: Date,
-        default: Date.now
     }
+
+}, {
+    timestamps: true
 });
 
 module.exports = mongoose.model("Paper", paperSchema);

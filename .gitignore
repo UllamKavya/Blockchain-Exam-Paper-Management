@@ -1,8 +1,6 @@
 node_modules/
 .env
-artifacts/
-cache/
-storage/encrypted/
 uploads/
-ignition/deployments/
-blockchain/ignition/deployments/
+storage/encrypted/
+blockchain/ignition/deployments/chain-31337/
+.vscode/
